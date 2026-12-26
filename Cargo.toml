@@ -1,0 +1,28 @@
+[package]
+name = "volt-image"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+description = "Native image probing, resizing, and multi-protocol terminal graphics encoding (Kitty, Sixel, iTerm2, half-blocks) for Node.js"
+repository = "https://github.com/volt-hq/volt-image"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+base64 = "0.22.1"
+fast_image_resize = { version = "5.1.4", features = ["image"] }
+icy_sixel = "0.7"
+image = { version = "0.25.6", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
+napi = { version = "3.12.1", default-features = false, features = ["napi8", "async", "compat-mode"] }
+napi-derive = { version = "3.6.3", default-features = false, features = ["strict", "type-def"] }
+
+[build-dependencies]
+napi-build = "2.4.1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+strip = "symbols"

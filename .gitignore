@@ -1,0 +1,7 @@
+/target
+/node_modules
+/*.node
+/artifacts
+/npm
+*.tgz
+.DS_Store

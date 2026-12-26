@@ -1,0 +1,52 @@
+{
+	"name": "@hansjm10/volt-image",
+	"version": "0.1.0",
+	"description": "Native image probing, resizing, and multi-protocol terminal graphics encoding (Kitty, Sixel, iTerm2, half-blocks) for Node.js",
+	"license": "MIT OR Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/volt-hq/volt-image.git"
+	},
+	"main": "index.js",
+	"types": "index.d.ts",
+	"files": [
+		"index.js",
+		"index.d.ts",
+		"binding.js",
+		"binding.d.ts",
+		"LICENSE-MIT",
+		"LICENSE-APACHE"
+	],
+	"engines": {
+		"node": ">=22.0.0"
+	},
+	"napi": {
+		"binaryName": "volt-image",
+		"packageName": "@hansjm10/volt-image",
+		"targets": [
+			"aarch64-apple-darwin",
+			"x86_64-apple-darwin",
+			"aarch64-unknown-linux-gnu",
+			"aarch64-unknown-linux-musl",
+			"x86_64-unknown-linux-gnu",
+			"x86_64-unknown-linux-musl",
+			"aarch64-pc-windows-msvc",
+			"x86_64-pc-windows-msvc"
+		]
+	},
+	"publishConfig": {
+		"access": "public",
+		"provenance": true
+	},
+	"scripts": {
+		"build": "napi build --platform --release --js binding.js --dts binding.d.ts",
+		"build:debug": "napi build --platform --js binding.js --dts binding.d.ts",
+		"artifacts": "napi artifacts",
+		"test": "node --test test/*.test.mjs",
+		"test:rust": "cargo test --lib",
+		"check": "cargo clippy --all-targets -- -D warnings && cargo test --lib && npm test"
+	},
+	"devDependencies": {
+		"@napi-rs/cli": "3.7.2"
+	}
+}
