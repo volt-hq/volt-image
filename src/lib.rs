@@ -185,6 +185,7 @@ pub struct PreparedTerminalImage {
     rows: u32,
     width_px: u32,
     height_px: u32,
+    byte_size: u32,
     inner: Option<PreparedImage>,
 }
 
@@ -196,6 +197,7 @@ impl PreparedTerminalImage {
             rows: prepared.rows,
             width_px: prepared.width_px,
             height_px: prepared.height_px,
+            byte_size: prepared.byte_size,
             inner: Some(prepared),
         }
     }
@@ -226,6 +228,11 @@ impl PreparedTerminalImage {
     #[napi(getter)]
     pub fn height_px(&self) -> u32 {
         self.height_px
+    }
+
+    #[napi(getter)]
+    pub fn byte_size(&self) -> u32 {
+        self.byte_size
     }
 
     /// Emit escape output for the full image or a vertical row slice.

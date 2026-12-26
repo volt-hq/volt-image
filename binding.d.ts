@@ -7,6 +7,7 @@ export declare class PreparedTerminalImage {
   get rows(): number
   get widthPx(): number
   get heightPx(): number
+  get byteSize(): number
   /** Emit escape output for the full image or a vertical row slice. */
   encode(options?: EncodeTerminalImageOptions | undefined | null): EncodedTerminalImage | null
   /** Deterministically release native pixel buffers before V8 GC runs. */

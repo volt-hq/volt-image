@@ -132,6 +132,7 @@ pub struct PreparedImage {
     pub rows: u32,
     pub width_px: u32,
     pub height_px: u32,
+    pub byte_size: u32,
     pub inner: PreparedInner,
 }
 
@@ -393,12 +394,14 @@ fn prepare_kitty(
     };
 
     let png_base64 = BASE64.encode(&png_bytes);
+    let byte_size = png_base64.len().min(u32::MAX as usize) as u32;
     Some(PreparedImage {
         protocol: TerminalProtocol::Kitty,
         columns: layout.columns,
         rows: layout.rows,
         width_px: src_w,
         height_px: src_h,
+        byte_size,
         inner: PreparedInner::Kitty {
             png_base64,
             source_width_px: src_w,
@@ -445,12 +448,14 @@ fn prepare_iterm2(
     };
     let raw_byte_len = payload.len();
     let payload_base64 = BASE64.encode(&payload);
+    let byte_size = payload_base64.len().min(u32::MAX as usize) as u32;
     Some(PreparedImage {
         protocol: TerminalProtocol::ITerm2,
         columns: layout.columns,
         rows: layout.rows,
         width_px,
         height_px,
+        byte_size,
         inner: PreparedInner::ITerm2 {
             payload_base64,
             raw_byte_len,
@@ -517,6 +522,8 @@ fn prepare_sixel(
 
     let raw_sixel = encode_sixel_slice(&rgba, target_w, target_h, max_colors, diffusion)?;
     let (palette_header, bands) = split_sixel_bands(&raw_sixel);
+    let byte_size = (palette_header.len() + bands.iter().map(|b| b.len() + 1).sum::<usize>())
+        .min(u32::MAX as usize) as u32;
 
     let columns = target_w.div_ceil(cell_w).max(1);
     let rows = target_h.div_ceil(cell_h).max(1);
@@ -527,6 +534,7 @@ fn prepare_sixel(
         rows,
         width_px: target_w,
         height_px: target_h,
+        byte_size,
         inner: PreparedInner::Sixel {
             rgba,
             width_px: target_w,
@@ -631,12 +639,18 @@ fn prepare_halfblock(
         lines.push(line);
     }
 
+    let byte_size = lines
+        .iter()
+        .map(|l| l.len())
+        .sum::<usize>()
+        .min(u32::MAX as usize) as u32;
     Some(PreparedImage {
         protocol: TerminalProtocol::HalfBlock,
         columns: cols_u32,
         rows,
         width_px: cols_u32,
         height_px: pixel_rows_u32,
+        byte_size,
         inner: PreparedInner::HalfBlock {
             lines,
             columns: cols_u32,

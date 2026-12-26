@@ -83,6 +83,7 @@ export declare class PreparedTerminalImage {
 	readonly rows: number;
 	readonly widthPx: number;
 	readonly heightPx: number;
+	readonly byteSize: number;
 
 	encode(options?: EncodeTerminalImageOptions): EncodedTerminalImage | null;
 	dispose(): void;

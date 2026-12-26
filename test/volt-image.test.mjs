@@ -121,6 +121,7 @@ describe("@hansjm10/volt-image", () => {
 		assert.ok(kitty);
 		assert.equal(kitty.columns, 8);
 		assert.equal(kitty.rows, 3);
+		assert.ok(kitty.byteSize > 0);
 		const kittyFull = kitty.encode({ imageId: 7 });
 		assert.ok(kittyFull?.sequence?.startsWith("\x1b_Ga=T,f=100,q=2,C=1,i=7"));
 		const kittyPlacement = kitty.encode({ imageId: 7, placementOnly: true, hiddenTopRows: 1, visibleRows: 2 });
