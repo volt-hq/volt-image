@@ -201,11 +201,7 @@ pub fn resize_for_upload(bytes: &[u8], config: ResizeConfig) -> Option<ResizedIm
     let orig_h = source.height();
 
     // Passthrough when already a model-friendly format within all limits.
-    if mime != ImageMime::Bmp
-        && orig_w <= max_w
-        && orig_h <= max_h
-        && bytes.len() <= max_bytes
-    {
+    if mime != ImageMime::Bmp && orig_w <= max_w && orig_h <= max_h && bytes.len() <= max_bytes {
         return Some(ResizedImageOutput {
             bytes: bytes.to_vec(),
             mime,
@@ -348,7 +344,8 @@ mod tests {
         assert!(convert_to_png(&malformed_jpeg).is_none());
 
         // Valid PNG header (probe_image succeeds) with truncated/corrupt IDAT body.
-        let valid_png = encode_png(&ImageBuffer::from_pixel(8, 8, Rgba([10, 20, 30, 255]))).unwrap();
+        let valid_png =
+            encode_png(&ImageBuffer::from_pixel(8, 8, Rgba([10, 20, 30, 255]))).unwrap();
         let corrupt_png = valid_png[..valid_png.len() - 16].to_vec();
         assert!(probe_image(&corrupt_png).is_some());
         assert!(resize_for_upload(&corrupt_png, ResizeConfig::default()).is_none());

@@ -1,6 +1,6 @@
 {
 	"name": "@hansjm10/volt-image",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "Native image probing, resizing, and multi-protocol terminal graphics encoding (Kitty, Sixel, iTerm2, half-blocks) for Node.js",
 	"license": "MIT OR Apache-2.0",
 	"repository": {
@@ -45,7 +45,7 @@
 		"test": "node --test test/*.test.mjs",
 		"test:rust": "cargo test --lib",
 		"verify:metadata": "node scripts/release.mjs verify-metadata",
-		"check": "npm run verify:metadata && cargo clippy --all-targets -- -D warnings && cargo test --lib && npm test"
+		"check": "npm run verify:metadata && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test --lib && npm test"
 	},
 	"devDependencies": {
 		"@napi-rs/cli": "3.7.2"
