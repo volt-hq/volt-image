@@ -1,3 +1,5 @@
+use image::metadata::Orientation;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ImageMime {
     Png,
@@ -97,11 +99,22 @@ fn probe_png(bytes: &[u8]) -> Option<ProbedImage> {
     })
 }
 
+fn swaps_dimensions(orientation: Orientation) -> bool {
+    matches!(
+        orientation,
+        Orientation::Rotate90
+            | Orientation::Rotate270
+            | Orientation::Rotate90FlipH
+            | Orientation::Rotate270FlipH
+    )
+}
+
 fn probe_jpeg(bytes: &[u8]) -> Option<ProbedImage> {
     if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
         return None;
     }
     let mut offset = 2usize;
+    let mut orientation = Orientation::NoTransforms;
     while offset + 4 <= bytes.len() {
         while offset < bytes.len() && bytes[offset] != 0xFF {
             offset += 1;
@@ -127,15 +140,26 @@ fn probe_jpeg(bytes: &[u8]) -> Option<ProbedImage> {
         if seg_len < 2 || offset + seg_len > bytes.len() {
             return None;
         }
+        // APP1 EXIF orientation (e.g., phone camera rotations)
+        if marker == 0xE1
+            && seg_len >= 8
+            && &bytes[offset + 2..offset + 8] == b"Exif\0\0"
+            && let Some(parsed) = Orientation::from_exif_chunk(&bytes[offset + 8..offset + seg_len])
+        {
+            orientation = parsed;
+        }
         // SOF0..SOF3, SOF5..SOF7, SOF9..SOF11, SOF13..SOF15
         let is_sof = matches!(
             marker,
             0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF
         );
         if is_sof && seg_len >= 7 {
-            let height_px = u16::from_be_bytes([bytes[offset + 3], bytes[offset + 4]]) as u32;
-            let width_px = u16::from_be_bytes([bytes[offset + 5], bytes[offset + 6]]) as u32;
+            let mut height_px = u16::from_be_bytes([bytes[offset + 3], bytes[offset + 4]]) as u32;
+            let mut width_px = u16::from_be_bytes([bytes[offset + 5], bytes[offset + 6]]) as u32;
             if width_px > 0 && height_px > 0 {
+                if swaps_dimensions(orientation) {
+                    std::mem::swap(&mut width_px, &mut height_px);
+                }
                 return Some(ProbedImage {
                     width_px,
                     height_px,

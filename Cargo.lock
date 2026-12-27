@@ -693,7 +693,7 @@ checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "volt-image"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "base64",
  "fast_image_resize",
