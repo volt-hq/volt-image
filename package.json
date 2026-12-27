@@ -1,6 +1,6 @@
 {
 	"name": "@hansjm10/volt-image",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"description": "Native image probing, resizing, and multi-protocol terminal graphics encoding (Kitty, Sixel, iTerm2, half-blocks) for Node.js",
 	"license": "MIT OR Apache-2.0",
 	"repository": {

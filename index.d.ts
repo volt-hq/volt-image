@@ -106,6 +106,9 @@ export declare function resizeImage(
 	options?: ResizeImageOptions,
 ): Promise<ResizedImageResult | null>;
 
+/** Decode any supported image format and re-encode it as PNG on the libuv worker pool. */
+export declare function convertToPng(bytes: Buffer | Uint8Array): Promise<Buffer | null>;
+
 /** Decode, resize, alpha-composite, and prepare a terminal image on the libuv worker pool. */
 export declare function prepareTerminalImage(
 	bytes: Buffer | Uint8Array,

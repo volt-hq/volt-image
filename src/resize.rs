@@ -168,26 +168,51 @@ fn pick_best_encoded(rgba: &RgbaImage, jpeg_quality: u8) -> Option<(Vec<u8>, Ima
     }
 }
 
+/// Decode any supported image format (PNG, JPEG, GIF, WebP, BMP) and re-encode as RGBA8 PNG.
+pub fn convert_to_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    let (rgba, _) = decode_rgba(
+        bytes,
+        DEFAULT_MAX_INPUT_BYTES,
+        DEFAULT_MAX_DECODED_DIM,
+        DEFAULT_MAX_DECODED_PIXELS,
+    )?;
+    encode_png(&rgba)
+}
+
 /// Resize and re-encode an image to fit dimension and encoded byte budgets.
 pub fn resize_for_upload(bytes: &[u8], config: ResizeConfig) -> Option<ResizedImageOutput> {
     let probed = probe_image(bytes)?;
     let max_w = config.max_width.max(1);
     let max_h = config.max_height.max(1);
-    let max_bytes = config.max_bytes.max(1);
+    let max_bytes = config.max_bytes;
+    if max_bytes == 0 {
+        return None;
+    }
 
-    // Fast passthrough when already a model-friendly format within all limits.
-    if probed.mime != ImageMime::Bmp
-        && probed.width_px <= max_w
-        && probed.height_px <= max_h
+    // Always decode-validate pixels before returning (including passthrough) so malformed
+    // payloads with valid headers are rejected rather than passed through.
+    let (source, mime) = decode_rgba(
+        bytes,
+        DEFAULT_MAX_INPUT_BYTES,
+        DEFAULT_MAX_DECODED_DIM,
+        DEFAULT_MAX_DECODED_PIXELS,
+    )?;
+    let orig_w = source.width();
+    let orig_h = source.height();
+
+    // Passthrough when already a model-friendly format within all limits.
+    if mime != ImageMime::Bmp
+        && orig_w <= max_w
+        && orig_h <= max_h
         && bytes.len() <= max_bytes
     {
         return Some(ResizedImageOutput {
             bytes: bytes.to_vec(),
-            mime: probed.mime,
-            original_width: probed.width_px,
-            original_height: probed.height_px,
-            width: probed.width_px,
-            height: probed.height_px,
+            mime,
+            original_width: orig_w,
+            original_height: orig_h,
+            width: orig_w,
+            height: orig_h,
             was_resized: false,
         });
     }
@@ -197,47 +222,41 @@ pub fn resize_for_upload(bytes: &[u8], config: ResizeConfig) -> Option<ResizedIm
         return None;
     }
 
-    let (source, _) = decode_rgba(
-        bytes,
-        DEFAULT_MAX_INPUT_BYTES,
-        DEFAULT_MAX_DECODED_DIM,
-        DEFAULT_MAX_DECODED_PIXELS,
-    )?;
-    let orig_w = source.width();
-    let orig_h = source.height();
+    // Neither a valid PNG (min ~67 bytes) nor a valid JPEG (min ~100+ bytes) can fit below 64 bytes.
+    if max_bytes < 64 {
+        return None;
+    }
 
     let fit_scale = 1.0f64
         .min(max_w as f64 / orig_w as f64)
         .min(max_h as f64 / orig_h as f64);
-    let base_w = ((orig_w as f64 * fit_scale).round() as u32).clamp(1, max_w);
-    let base_h = ((orig_h as f64 * fit_scale).round() as u32).clamp(1, max_h);
+    let mut current_w = ((orig_w as f64 * fit_scale).round() as u32).clamp(1, max_w);
+    let mut current_h = ((orig_h as f64 * fit_scale).round() as u32).clamp(1, max_h);
 
-    let scales = [1.0f64, 0.75, 0.5, 0.35, 0.25];
-    let quality_steps = [config.jpeg_quality.clamp(35, 95), 75, 60, 45, 35];
+    let initial_quality = config.jpeg_quality.clamp(1, 100);
+    let lower_qualities: Vec<u8> = [85, 70, 55, 40]
+        .into_iter()
+        .filter(|&q| q < initial_quality)
+        .collect();
 
-    for &scale in &scales {
-        let target_w = ((base_w as f64 * scale).round() as u32).max(1);
-        let target_h = ((base_h as f64 * scale).round() as u32).max(1);
-        let resized = resize_rgba(&source, target_w, target_h)?;
+    loop {
+        let resized = resize_rgba(&source, current_w, current_h)?;
 
-        if let Some((candidate, mime)) = pick_best_encoded(&resized, quality_steps[0])
+        if let Some((candidate, out_mime)) = pick_best_encoded(&resized, initial_quality)
             && candidate.len() <= max_bytes
         {
             return Some(ResizedImageOutput {
                 bytes: candidate,
-                mime,
+                mime: out_mime,
                 original_width: orig_w,
                 original_height: orig_h,
-                width: target_w,
-                height: target_h,
+                width: current_w,
+                height: current_h,
                 was_resized: true,
             });
         }
 
-        for &q in &quality_steps[1..] {
-            if q >= quality_steps[0] {
-                continue;
-            }
+        for &q in &lower_qualities {
             if let Some(jpg) = encode_jpeg(&resized, q)
                 && jpg.len() <= max_bytes
             {
@@ -246,12 +265,35 @@ pub fn resize_for_upload(bytes: &[u8], config: ResizeConfig) -> Option<ResizedIm
                     mime: ImageMime::Jpeg,
                     original_width: orig_w,
                     original_height: orig_h,
-                    width: target_w,
-                    height: target_h,
+                    width: current_w,
+                    height: current_h,
                     was_resized: true,
                 });
             }
         }
+
+        if current_w == 1 && current_h == 1 {
+            break;
+        }
+
+        let mut next_w = if current_w == 1 {
+            1
+        } else {
+            ((current_w as f64 * 0.75).floor() as u32).max(1)
+        };
+        let mut next_h = if current_h == 1 {
+            1
+        } else {
+            ((current_h as f64 * 0.75).floor() as u32).max(1)
+        };
+        if next_w == current_w && current_w > 1 {
+            next_w = current_w - 1;
+        }
+        if next_h == current_h && current_h > 1 {
+            next_h = current_h - 1;
+        }
+        current_w = next_w;
+        current_h = next_h;
     }
 
     None
@@ -260,6 +302,7 @@ pub fn resize_for_upload(bytes: &[u8], config: ResizeConfig) -> Option<ResizedIm
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::Engine as _;
     use image::{ImageBuffer, Rgba};
 
     #[test]
@@ -292,5 +335,75 @@ mod tests {
         assert!(resized.was_resized);
         assert!(resized.width <= 120 && resized.height <= 120);
         assert!(resized.bytes.len() <= 64 * 1024);
+    }
+
+    #[test]
+    fn rejects_malformed_images_even_within_limits() {
+        // Malformed JPEG fixture from coding-agent tests.
+        const MALFORMED_JPEG_B64: &str = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRQBAwQEBQQFCQUFCRQNCw0UFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFP/AABEIAAIAAgMBEQACEQEDEQH/xAGiAAABBQEBAQEBAQAAAAAAAAAAAQIDBAUGBwgJCgsQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+gEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoLEQACAQIEBAMEBwUEBAABAncAAQIDEQQFITEGEkFRB2FxEyIygQgUQpGhscEJIzNS8BVictEKFiQ04SXxFxgZGiYnKCkqNTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqCg4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2dri4+Tl5ufo6ery8/T19vf4+fr/2gAMAwEAAhEDEQA/APz3r/VM+HP/2Q==";
+        let malformed_jpeg = base64::engine::general_purpose::STANDARD
+            .decode(MALFORMED_JPEG_B64)
+            .unwrap();
+        assert!(resize_for_upload(&malformed_jpeg, ResizeConfig::default()).is_none());
+        assert!(convert_to_png(&malformed_jpeg).is_none());
+
+        // Valid PNG header (probe_image succeeds) with truncated/corrupt IDAT body.
+        let valid_png = encode_png(&ImageBuffer::from_pixel(8, 8, Rgba([10, 20, 30, 255]))).unwrap();
+        let corrupt_png = valid_png[..valid_png.len() - 16].to_vec();
+        assert!(probe_image(&corrupt_png).is_some());
+        assert!(resize_for_upload(&corrupt_png, ResizeConfig::default()).is_none());
+        assert!(convert_to_png(&corrupt_png).is_none());
+    }
+
+    #[test]
+    fn downscales_below_quarter_resolution_for_tight_byte_budgets() {
+        let mut img = ImageBuffer::new(400, 400);
+        let mut state = 0x1234_5678u32;
+        for px in img.pixels_mut() {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let r = (state >> 24) as u8;
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let g = (state >> 24) as u8;
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            let b = (state >> 24) as u8;
+            *px = Rgba([r, g, b, 255]);
+        }
+        let png_bytes = encode_png(&img).unwrap();
+
+        let resized = resize_for_upload(
+            &png_bytes,
+            ResizeConfig {
+                max_width: 400,
+                max_height: 400,
+                max_bytes: 1_500,
+                jpeg_quality: 80,
+            },
+        )
+        .expect("should keep scaling down past 0.25x until within budget");
+        assert!(resized.was_resized);
+        assert!(resized.width < 100 && resized.height < 100);
+        assert!(resized.bytes.len() <= 1_500);
+    }
+
+    #[test]
+    fn converts_supported_formats_to_png() {
+        let img = ImageBuffer::from_pixel(12, 8, Rgba([120, 60, 200, 255]));
+        for fmt in [
+            image::ImageFormat::Png,
+            image::ImageFormat::Gif,
+            image::ImageFormat::WebP,
+            image::ImageFormat::Bmp,
+        ] {
+            let mut buf = Cursor::new(Vec::new());
+            image::DynamicImage::ImageRgba8(img.clone())
+                .write_to(&mut buf, fmt)
+                .unwrap();
+            let png = convert_to_png(&buf.into_inner()).expect("should convert to png");
+            let info = probe_image(&png).expect("output should be valid png");
+            assert_eq!(info.mime, ImageMime::Png);
+            assert_eq!(info.width_px, 12);
+            assert_eq!(info.height_px, 8);
+        }
+        assert!(convert_to_png(b"not-an-image").is_none());
     }
 }

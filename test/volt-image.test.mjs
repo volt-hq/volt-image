@@ -8,6 +8,7 @@ const {
 	probeImage,
 	calculateImageLayout,
 	resizeImage,
+	convertToPng,
 	prepareTerminalImage,
 	prepareTerminalImageSync,
 } = voltImage;
@@ -103,6 +104,26 @@ describe("@hansjm10/volt-image", () => {
 		assert.ok(passthrough);
 		assert.equal(passthrough.wasResized, false);
 		assert.equal(passthrough.mimeType, "image/png");
+
+		// Malformed or truncated images with valid headers are rejected even within limits.
+		const truncatedPng = png.subarray(0, 40);
+		assert.ok(probeImage(truncatedPng));
+		assert.equal(await resizeImage(truncatedPng), null);
+		assert.equal(await convertToPng(truncatedPng), null);
+		assert.equal(await resizeImage(png, { maxWidth: 500, maxHeight: 500, maxBytes: 0 }), null);
+	});
+
+	it("converts supported formats to PNG asynchronously", async () => {
+		const tinyWebp = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+		const pngBytes = await convertToPng(tinyWebp);
+		assert.ok(pngBytes);
+		assert.deepEqual(probeImage(pngBytes), {
+			widthPx: 1,
+			heightPx: 1,
+			mimeType: "image/png",
+			isAnimated: false,
+		});
+		assert.equal(await convertToPng(Buffer.from("not-an-image")), null);
 	});
 
 	it("prepares and crops Kitty, Sixel, iTerm2, and halfblock images", async () => {

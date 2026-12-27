@@ -6,6 +6,8 @@ import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
 
 const ROOT = resolve(import.meta.dirname, "..");
+const PACKAGE_VERSION = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version;
+const PACKAGE_TAG = `v${PACKAGE_VERSION}`;
 const TARGETS = [
 	"darwin-arm64",
 	"darwin-x64",
@@ -29,18 +31,22 @@ describe("release staging script", () => {
 				writeFileSync(join(dir, `volt-image.${target}.node`), `dummy-${target}`);
 			}
 
-			execFileSync(process.execPath, [join(ROOT, "scripts/release.mjs"), "verify-metadata", "--tag", "v0.1.0"], {
-				cwd: ROOT,
-				stdio: "pipe",
-			});
 			execFileSync(
 				process.execPath,
-				[join(ROOT, "scripts/release.mjs"), "stage", "--artifacts", artifacts, "--out", out, "--tag", "v0.1.0"],
+				[join(ROOT, "scripts/release.mjs"), "verify-metadata", "--tag", PACKAGE_TAG],
+				{
+					cwd: ROOT,
+					stdio: "pipe",
+				},
+			);
+			execFileSync(
+				process.execPath,
+				[join(ROOT, "scripts/release.mjs"), "stage", "--artifacts", artifacts, "--out", out, "--tag", PACKAGE_TAG],
 				{ cwd: ROOT, stdio: "pipe" },
 			);
 
 			const manifest = JSON.parse(readFileSync(join(out, "manifest.json"), "utf8"));
-			assert.equal(manifest.version, "0.1.0");
+			assert.equal(manifest.version, PACKAGE_VERSION);
 			assert.equal(manifest.packages.length, 9);
 			assert.equal(manifest.packages.at(-1).name, "@hansjm10/volt-image");
 

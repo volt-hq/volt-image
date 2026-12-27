@@ -36,6 +36,9 @@ module.exports = {
 	resizeImage(bytes, options) {
 		return requireBinding().resizeImage(bytes, options);
 	},
+	convertToPng(bytes) {
+		return requireBinding().convertToPng(bytes);
+	},
 	prepareTerminalImage(bytes, options) {
 		return requireBinding().prepareTerminalImage(bytes, options);
 	},

@@ -11,7 +11,9 @@ use napi_derive::napi;
 
 use crate::layout::calculate_image_layout as compute_layout;
 use crate::probe::probe_image as probe_bytes;
-use crate::resize::{ResizeConfig, ResizedImageOutput, resize_for_upload};
+use crate::resize::{
+    ResizeConfig, ResizedImageOutput, convert_to_png as convert_bytes_to_png, resize_for_upload,
+};
 use crate::terminal::{
     EncodeSliceOptions, ImageQuality, PrepareOptions, PreparedImage, TerminalProtocol,
     prepare_terminal_image as prepare_image_internal,
@@ -174,6 +176,32 @@ pub fn resize_image(
     AsyncTask::new(ResizeImageTask {
         bytes: bytes.as_ref().to_vec(),
         config,
+    })
+}
+
+pub struct ConvertToPngTask {
+    bytes: Vec<u8>,
+}
+
+#[napi]
+impl Task for ConvertToPngTask {
+    type Output = Option<Vec<u8>>;
+    type JsValue = Option<Buffer>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(convert_bytes_to_png(&self.bytes))
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.map(Buffer::from))
+    }
+}
+
+/// Decode any supported image format and re-encode it as PNG off the main thread.
+#[napi]
+pub fn convert_to_png(bytes: Uint8Array) -> AsyncTask<ConvertToPngTask> {
+    AsyncTask::new(ConvertToPngTask {
+        bytes: bytes.as_ref().to_vec(),
     })
 }
 

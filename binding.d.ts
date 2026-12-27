@@ -17,6 +17,9 @@ export declare class PreparedTerminalImage {
 /** Pure geometry math for terminal cell footprint without decoding pixels. */
 export declare function calculateImageLayout(options: ImageLayoutOptions): ImageLayoutResult
 
+/** Decode any supported image format and re-encode it as PNG off the main thread. */
+export declare function convertToPng(bytes: Uint8Array): Promise<Buffer | null>
+
 export interface EncodedTerminalImage {
   sequence?: string
   lines?: Array<string>

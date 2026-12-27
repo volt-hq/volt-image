@@ -5,7 +5,7 @@ Native Rust (N-API) image probing, model-upload resizing, and multi-protocol ter
 ## Features
 - **Formats:** PNG, JPEG, GIF, WebP (pure Rust via `image-webp`), and BMP — zero C dependencies.
 - **Fast header probing:** `probeImage()` reads dimensions and animation flags without decoding pixels.
-- **SIMD resizing:** Premultiplied-alpha `fast_image_resize` + PNG/JPEG budget fitting off the main thread (`resizeImage()`).
+- **SIMD resizing & conversion:** Premultiplied-alpha `fast_image_resize` + PNG/JPEG budget fitting (`resizeImage()`) and format conversion (`convertToPng()`) off the main thread.
 - **Terminal protocols:** Kitty (`a=T` + `a=p` placement reuse & vertical crop), Sixel (Wu quantization via `icy_sixel` + 6-row band-sliced vertical crop), iTerm2 (OSC 1337), and truecolor Unicode half-blocks (`▀`/`▄`).
 - **Graceful unavailability:** `isNativeAvailable()` lets callers fall back to text placeholders on unsupported platforms.
 
