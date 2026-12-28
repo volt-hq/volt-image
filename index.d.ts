@@ -49,6 +49,11 @@ export interface ResizedImageResult {
 	wasResized: boolean;
 }
 
+export interface ClipboardImageResult {
+	bytes: Buffer;
+	mimeType: ImageMimeType;
+}
+
 export interface PrepareTerminalImageOptions {
 	protocol: TerminalImageProtocol;
 	maxWidthCells: number;
@@ -108,6 +113,12 @@ export declare function resizeImage(
 
 /** Decode any supported image format and re-encode it as PNG on the libuv worker pool. */
 export declare function convertToPng(bytes: Buffer | Uint8Array): Promise<Buffer | null>;
+
+/**
+ * Read an image from the native OS clipboard on the libuv worker pool.
+ * Currently implemented on Windows; resolves to `null` on other platforms or when no image is available.
+ */
+export declare function readClipboardImage(): Promise<ClipboardImageResult | null>;
 
 /** Decode, resize, alpha-composite, and prepare a terminal image on the libuv worker pool. */
 export declare function prepareTerminalImage(

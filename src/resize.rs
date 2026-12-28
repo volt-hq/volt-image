@@ -45,10 +45,10 @@ fn crc32_ieee(bytes: &[u8]) -> u32 {
     !crc
 }
 
-fn validate_complete_png(bytes: &[u8]) -> bool {
+pub(crate) fn extract_complete_png_len(bytes: &[u8]) -> Option<usize> {
     const SIG: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
     if bytes.len() < 33 || bytes[..8] != SIG {
-        return false;
+        return None;
     }
     let mut offset = 8usize;
     let mut saw_ihdr = false;
@@ -60,18 +60,14 @@ fn validate_complete_png(bytes: &[u8]) -> bool {
             bytes[offset + 3],
         ]) as usize;
         let chunk_type = &bytes[offset + 4..offset + 8];
-        let Some(data_end) = offset.checked_add(8).and_then(|v| v.checked_add(len)) else {
-            return false;
-        };
-        let Some(crc_end) = data_end.checked_add(4) else {
-            return false;
-        };
+        let data_end = offset.checked_add(8)?.checked_add(len)?;
+        let crc_end = data_end.checked_add(4)?;
         if crc_end > bytes.len() {
-            return false;
+            return None;
         }
         if !saw_ihdr {
             if chunk_type != b"IHDR" || len != 13 {
-                return false;
+                return None;
             }
             saw_ihdr = true;
         }
@@ -82,14 +78,18 @@ fn validate_complete_png(bytes: &[u8]) -> bool {
             bytes[data_end + 3],
         ]);
         if crc32_ieee(&bytes[offset + 4..data_end]) != expected_crc {
-            return false;
+            return None;
         }
         if chunk_type == b"IEND" {
-            return len == 0 && crc_end == bytes.len();
+            return (len == 0).then_some(crc_end);
         }
         offset = crc_end;
     }
-    false
+    None
+}
+
+fn validate_complete_png(bytes: &[u8]) -> bool {
+    extract_complete_png_len(bytes) == Some(bytes.len())
 }
 
 fn validate_complete_jpeg(bytes: &[u8]) -> bool {
@@ -288,7 +288,7 @@ fn validate_complete_bmp(bytes: &[u8]) -> bool {
     file_size == 0 || file_size <= bytes.len()
 }
 
-fn has_complete_container(bytes: &[u8], mime: ImageMime) -> bool {
+pub(crate) fn has_complete_container(bytes: &[u8], mime: ImageMime) -> bool {
     match mime {
         ImageMime::Png => validate_complete_png(bytes),
         ImageMime::Jpeg => validate_complete_jpeg(bytes),

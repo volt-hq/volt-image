@@ -17,6 +17,11 @@ export declare class PreparedTerminalImage {
 /** Pure geometry math for terminal cell footprint without decoding pixels. */
 export declare function calculateImageLayout(options: ImageLayoutOptions): ImageLayoutResult
 
+export interface ClipboardImageResult {
+  bytes: Buffer
+  mimeType: string
+}
+
 /** Decode any supported image format and re-encode it as PNG off the main thread. */
 export declare function convertToPng(bytes: Uint8Array): Promise<Buffer | null>
 
@@ -78,6 +83,12 @@ export declare function prepareTerminalImageSync(bytes: Uint8Array, options: Pre
 
 /** Fast header-only format and dimension probe (no pixel decode). */
 export declare function probeImage(bytes: Uint8Array): ImageInfo | null
+
+/**
+ * Read an image from the native OS clipboard off the main thread.
+ * Currently implemented on Windows; returns `null` on other platforms or when no image is available.
+ */
+export declare function readClipboardImage(): Promise<ClipboardImageResult | null>
 
 export interface ResizedImageResult {
   bytes: Buffer

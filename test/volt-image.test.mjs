@@ -9,6 +9,7 @@ const {
 	calculateImageLayout,
 	resizeImage,
 	convertToPng,
+	readClipboardImage,
 	prepareTerminalImage,
 	prepareTerminalImageSync,
 } = voltImage;
@@ -127,6 +128,17 @@ describe("@hansjm10/volt-image", () => {
 			isAnimated: false,
 		});
 		assert.equal(await convertToPng(Buffer.from("not-an-image")), null);
+	});
+
+	it("exports readClipboardImage and resolves without throwing", async () => {
+		const clip = await readClipboardImage();
+		if (process.platform !== "win32") {
+			assert.equal(clip, null);
+		} else if (clip !== null) {
+			assert.ok(Buffer.isBuffer(clip.bytes) && clip.bytes.length > 0);
+			assert.ok(probeImage(clip.bytes));
+			assert.match(clip.mimeType, /^image\/(png|jpeg|gif|webp)$/);
+		}
 	});
 
 	it("prepares and crops Kitty, Sixel, iTerm2, and halfblock images", async () => {

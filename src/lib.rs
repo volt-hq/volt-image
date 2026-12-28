@@ -1,5 +1,6 @@
 #![deny(clippy::all)]
 
+pub mod clipboard;
 pub mod layout;
 pub mod probe;
 pub mod resize;
@@ -9,6 +10,7 @@ use napi::Env;
 use napi::bindgen_prelude::{AsyncTask, Buffer, Result, Task, Uint8Array};
 use napi_derive::napi;
 
+use crate::clipboard::{ClipboardImageOutput, read_clipboard_image as read_os_clipboard_image};
 use crate::layout::calculate_image_layout as compute_layout;
 use crate::probe::probe_image as probe_bytes;
 use crate::resize::{
@@ -64,6 +66,12 @@ pub struct ResizedImageResult {
     pub width: u32,
     pub height: u32,
     pub was_resized: bool,
+}
+
+#[napi(object)]
+pub struct ClipboardImageResult {
+    pub bytes: Buffer,
+    pub mime_type: String,
 }
 
 #[napi(object)]
@@ -203,6 +211,32 @@ pub fn convert_to_png(bytes: Uint8Array) -> AsyncTask<ConvertToPngTask> {
     AsyncTask::new(ConvertToPngTask {
         bytes: bytes.as_ref().to_vec(),
     })
+}
+
+pub struct ReadClipboardImageTask;
+
+#[napi]
+impl Task for ReadClipboardImageTask {
+    type Output = Option<ClipboardImageOutput>;
+    type JsValue = Option<ClipboardImageResult>;
+
+    fn compute(&mut self) -> Result<Self::Output> {
+        Ok(read_os_clipboard_image())
+    }
+
+    fn resolve(&mut self, _env: Env, output: Self::Output) -> Result<Self::JsValue> {
+        Ok(output.map(|res| ClipboardImageResult {
+            bytes: Buffer::from(res.bytes),
+            mime_type: res.mime.as_str().to_string(),
+        }))
+    }
+}
+
+/// Read an image from the native OS clipboard off the main thread.
+/// Currently implemented on Windows; returns `null` on other platforms or when no image is available.
+#[napi]
+pub fn read_clipboard_image() -> AsyncTask<ReadClipboardImageTask> {
+    AsyncTask::new(ReadClipboardImageTask)
 }
 
 /// Native-backed prepared terminal image handle (freed on `dispose()` or GC).

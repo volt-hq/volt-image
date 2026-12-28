@@ -39,6 +39,9 @@ module.exports = {
 	convertToPng(bytes) {
 		return requireBinding().convertToPng(bytes);
 	},
+	readClipboardImage() {
+		return requireBinding().readClipboardImage();
+	},
 	prepareTerminalImage(bytes, options) {
 		return requireBinding().prepareTerminalImage(bytes, options);
 	},
